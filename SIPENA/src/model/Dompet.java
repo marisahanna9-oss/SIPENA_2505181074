@@ -1,6 +1,9 @@
 package model;
 
+
 import java.math.BigDecimal;
+import exception.NominalTidakValidException;
+import exception.SaldoTidakCukupException;
 
 // [ATRIBUSI AI] Kerangka kelas Dompet dibuat dengan bantuan Claude (Anthropic).
 public class Dompet {
@@ -23,5 +26,25 @@ public class Dompet {
 
     public BigDecimal getSaldo() {
         return saldo;
+    }
+    
+        public void tambahSaldo(BigDecimal nominal) throws NominalTidakValidException {
+        cekNominal(nominal);
+        saldo = saldo.add(nominal);
+    }
+
+    public void kurangiSaldo(BigDecimal nominal)
+            throws NominalTidakValidException, SaldoTidakCukupException {
+        cekNominal(nominal);
+        if (saldo.compareTo(nominal) < 0) {
+            throw new SaldoTidakCukupException(namaDompet);
+        }
+        saldo = saldo.subtract(nominal);
+    }
+
+    private void cekNominal(BigDecimal nominal) throws NominalTidakValidException {
+        if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new NominalTidakValidException();
+        }
     }
 }
