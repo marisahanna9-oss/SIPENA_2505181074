@@ -47,4 +47,12 @@ public class Dompet {
             throw new NominalTidakValidException();
         }
     }
+    
+    public int getIdDompet() {
+        return idDompet;
+    }
+
+    public String getJenis() {
+        return jenis;
+    }
 }
