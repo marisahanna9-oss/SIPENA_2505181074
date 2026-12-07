@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import model.Anggaran;
 import model.Ekspor;
-
+import dao.KoneksiDB;
 // [ATRIBUSI AI] Kerangka Main (uji polimorfisme, pengurutan dengan lambda, dan
 // total per kategori dengan Map) dibuat dengan bantuan Claude.
 public class Main {
@@ -70,6 +70,9 @@ public class Main {
         System.out.println("\n--- Baris CSV ---");
         for (Ekspor item : bisaDiekspor) {
             System.out.println(item.toCsvRow());
+            
+        System.out.println("\n--- Uji koneksi MySQL ---");
+        System.out.println("Koneksi berhasil: " + KoneksiDB.getInstance().uji());
         }
     }
     
