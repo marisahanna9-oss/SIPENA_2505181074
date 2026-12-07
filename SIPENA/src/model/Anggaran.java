@@ -33,4 +33,7 @@ public class Anggaran implements Ekspor {
     public int getBulan() { return bulan; }
     public int getTahun() { return tahun; }
     public BigDecimal getBatas() { return batas; }
+    
+    public void setIdAnggaran(int idAnggaran) { this.idAnggaran = idAnggaran; }
+    public void setBatas(BigDecimal batas) { this.batas = batas; }
 }
