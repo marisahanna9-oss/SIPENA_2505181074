@@ -55,4 +55,8 @@ public class Dompet {
     public String getJenis() {
         return jenis;
     }
+    
+    public void setIdDompet(int idDompet) { this.idDompet = idDompet; }
+    public void setNamaDompet(String namaDompet) { this.namaDompet = namaDompet; }
+    public void setJenis(String jenis) { this.jenis = jenis; }
 }
