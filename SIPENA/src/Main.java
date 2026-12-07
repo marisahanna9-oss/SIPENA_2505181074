@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import model.Anggaran;
+import model.Ekspor;
 
 // [ATRIBUSI AI] Kerangka Main (uji polimorfisme, pengurutan dengan lambda, dan
 // total per kategori dengan Map) dibuat dengan bantuan Claude.
@@ -59,5 +61,17 @@ public class Main {
         System.out.println("\n--- Total pengeluaran per kategori ---");
         totalPengeluaran.forEach((kat, total) ->
                 System.out.println(kat.getNamaKategori() + ": " + total));
+        
+        Anggaran anggaranMakan = new Anggaran(1, makan, 12, 2026, new BigDecimal("1500000"));
+        List<Ekspor> bisaDiekspor = new ArrayList<>();
+        bisaDiekspor.addAll(berhasil);
+        bisaDiekspor.add(anggaranMakan);
+
+        System.out.println("\n--- Baris CSV ---");
+        for (Ekspor item : bisaDiekspor) {
+            System.out.println(item.toCsvRow());
+        }
     }
+    
+    
 }
