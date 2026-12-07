@@ -29,11 +29,6 @@ public class TransaksiDAO {
         this.koneksi = KoneksiDB.getInstance();
     }
 
-    /**
-     * Menyimpan transaksi sekaligus memperbarui saldo dompet yang terdampak.
-     * Keduanya satu kesatuan: bila salah satu gagal, tidak ada yang tersimpan.
-     * Bila saldo tidak cukup, eksepsi dilempar sebelum database disentuh.
-     */
     public void simpan(Transaksi t) throws KeuanganException {
         t.terapkan(); // ubah saldo di memori; gagal di sini = database belum disentuh
 
@@ -78,9 +73,9 @@ public class TransaksiDAO {
         }
     }
 
-    public List<Transaksi> semua() throws KeuanganException {
+    public List<Transaksi> semua(int idPengguna) throws KeuanganException {
         Map<Integer, Dompet> dompetPeta = new HashMap<>();
-        for (Dompet d : new DompetDAO().semua()) {
+        for (Dompet d : new DompetDAO().semua(idPengguna)) {
             dompetPeta.put(d.getIdDompet(), d);
         }
         Map<Integer, Kategori> kategoriPeta = new HashMap<>();
@@ -88,21 +83,24 @@ public class TransaksiDAO {
             kategoriPeta.put(k.getIdKategori(), k);
         }
 
-        String sql = "SELECT id_transaksi, jenis, id_dompet, id_dompet_tujuan, id_kategori, "
-                + "nominal, tanggal, keterangan FROM transaksi ORDER BY tanggal, id_transaksi";
+        String sql = "SELECT t.id_transaksi, t.jenis, t.id_dompet, t.id_dompet_tujuan, "
+                + "t.id_kategori, t.nominal, t.tanggal, t.keterangan "
+                + "FROM transaksi t JOIN dompet d ON d.id_dompet = t.id_dompet "
+                + "WHERE d.id_pengguna = ? ORDER BY t.tanggal, t.id_transaksi";
         List<Transaksi> hasil = new ArrayList<>();
         try (Connection c = koneksi.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                hasil.add(bentuk(rs, dompetPeta, kategoriPeta));
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, idPengguna);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    hasil.add(bentuk(rs, dompetPeta, kategoriPeta));
+                }
             }
         } catch (SQLException e) {
             throw new KesalahanBasisDataException("Daftar transaksi gagal dimuat.", e);
         }
         return hasil;
     }
-
     private Transaksi bentuk(ResultSet rs, Map<Integer, Dompet> dompet,
                              Map<Integer, Kategori> kategori)
             throws SQLException, KeuanganException {
