@@ -27,4 +27,8 @@ public class Kategori {
     public int hashCode() {
         return Objects.hash(idKategori);
     }
+    
+    public void setIdKategori(int idKategori) { this.idKategori = idKategori; }
+    public void setNamaKategori(String namaKategori) { this.namaKategori = namaKategori; }
+    public void setTipe(String tipe) { this.tipe = tipe; }
 }

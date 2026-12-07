@@ -44,4 +44,7 @@ public abstract class Transaksi implements Ekspor {
     public BigDecimal getNominal() { return nominal; }
     public LocalDate getTanggal() { return tanggal; }
     public String getKeterangan() { return keterangan; }
+    
+    public void setIdTransaksi(int idTransaksi) { this.idTransaksi = idTransaksi; }
+    public Dompet getDompetTujuan() { return null; }
 }

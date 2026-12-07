@@ -33,6 +33,7 @@ public class Transfer extends Transaksi {
         return "TRANSFER";
     }
 
+    @Override
     public Dompet getDompetTujuan() {
         return dompetTujuan;
     }
