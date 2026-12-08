@@ -25,6 +25,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import java.util.Set;
 
 // [ATRIBUSI AI] Kerangka JendelaUtama dibuat dengan bantuan Claude (Anthropic).
 public class JendelaUtama extends JFrame {
@@ -37,20 +38,26 @@ public class JendelaUtama extends JFrame {
     private final JPanel isi = new JPanel(susunanKartu);
     private final Map<String, ItemMenu> menu = new LinkedHashMap<>();
     private final PanelDashboard dashboard;
+    private final PanelDompet panelDompet;
+    private final PanelKategori panelKategori;
+    private static final Set<String> SUDAH_ADA = Set.of("Dashboard", "Dompet", "Kategori");
 
     public JendelaUtama(KontrolKeuangan kontrol) {
         super("SIPENA, Sistem Informasi Pencatatan Keuangan");
         this.kontrol = kontrol;
         this.dashboard = new PanelDashboard(kontrol);
+        this.panelDompet = new PanelDompet(kontrol);
+        this.panelKategori = new PanelKategori(kontrol);
 
         isi.setBackground(Tema.LATAR);
         isi.add(dashboard, "Dashboard");
+        isi.add(panelDompet, "Dompet");
+        isi.add(panelKategori, "Kategori");
         for (String nama : DAFTAR_MENU) {
-            if (!nama.equals("Dashboard")) {
+            if (!SUDAH_ADA.contains(nama)) {
                 isi.add(panelSegera(nama), nama);
             }
         }
-
         setLayout(new BorderLayout());
         add(buatSidebar(), BorderLayout.WEST);
         add(isi, BorderLayout.CENTER);
@@ -110,8 +117,18 @@ public class JendelaUtama extends JFrame {
     private void tampilkan(String nama) {
         susunanKartu.show(isi, nama);
         menu.forEach((kunci, item) -> item.setAktif(kunci.equals(nama)));
-        if (nama.equals("Dashboard")) {
-            dashboard.muat();
+        switch (nama) {
+            case "Dashboard":
+                dashboard.muat();
+                break;
+            case "Dompet":
+                panelDompet.muat();
+                break;
+            case "Kategori":
+                panelKategori.muat();
+                break;
+            default:
+                break;
         }
     }
 
@@ -137,7 +154,6 @@ public class JendelaUtama extends JFrame {
         }
     }
 
-    /** Tombol menu samping; yang sedang dibuka diberi latar dan garis aksen. */
     private static class ItemMenu extends JButton {
         private static final Color WARNA_TEKS = new Color(0xCFE5E1);
         private boolean aktif;
