@@ -20,6 +20,8 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.stream.Collectors;
+import dao.TargetTabunganDAO;
+import model.TargetTabungan;
 
 // [ATRIBUSI AI] Kerangka KontrolKeuangan (validasi, pemeriksaan kepemilikan, dan
 // penyaringan dengan lambda) dibuat dengan bantuan Claude (Anthropic).
@@ -31,6 +33,8 @@ public class KontrolKeuangan {
     private final KategoriDAO kategoriDao;
     private final TransaksiDAO transaksiDao;
     private final AnggaranDAO anggaranDao;
+    private final TargetTabunganDAO targetDao;
+
 
     public KontrolKeuangan(Pengguna pengguna) throws KesalahanBasisDataException {
         this.pengguna = pengguna;
@@ -38,6 +42,7 @@ public class KontrolKeuangan {
         this.kategoriDao = new KategoriDAO();
         this.transaksiDao = new TransaksiDAO();
         this.anggaranDao = new AnggaranDAO();
+          this.targetDao = new TargetTabunganDAO();
     }
 
     public Pengguna getPengguna() {
@@ -202,6 +207,31 @@ public class KontrolKeuangan {
         }
         return "AMAN";
     }
+    
+        // ===== Target tabungan =====
+
+    public List<TargetTabungan> daftarTarget() throws KesalahanBasisDataException {
+        return targetDao.semua(pengguna.getIdPengguna());
+    }
+
+    public TargetTabungan tambahTarget(String nama, int idDompet, BigDecimal nominal,
+                                       LocalDate tenggat) throws KeuanganException {
+        periksaTeks(nama, "Nama target");
+        if (nominal == null || nominal.signum() <= 0) {
+            throw new DataTidakValidException("Nominal target harus lebih besar dari nol.");
+        }
+        if (tenggat == null || tenggat.isBefore(LocalDate.now())) {
+            throw new DataTidakValidException("Tenggat tidak boleh di masa lalu.");
+        }
+        Dompet dompet = dompetDao.cari(idDompet, pengguna.getIdPengguna());
+        TargetTabungan t = new TargetTabungan(0, nama.trim(), dompet, nominal, tenggat);
+        targetDao.simpan(t, pengguna.getIdPengguna());
+        return t;
+    }
+
+    public void hapusTarget(int id) throws KeuanganException {
+        targetDao.hapus(id, pengguna.getIdPengguna());
+    }
 
     // ===== Pembantu validasi =====
     private void periksaTeks(String nilai, String bidang) throws DataTidakValidException {
@@ -234,4 +264,5 @@ public class KontrolKeuangan {
     private String bersihkan(String teks) {
         return teks == null ? "" : teks.trim();
     }
+    
 }
