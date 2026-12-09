@@ -104,7 +104,6 @@ public final class Tema {
         });
     }
 
-    /** Tombol membulat; warna berubah saat disorot dan ditekan. */
     public static class Tombol extends JButton {
         private final Color dasar;
 
@@ -143,7 +142,6 @@ public final class Tema {
         }
     }
 
-    /** Panel putih membulat dengan garis tipis, dipakai sebagai kartu. */
     public static class Kartu extends JPanel {
         public Kartu() {
             setOpaque(false);
@@ -162,4 +160,21 @@ public final class Tema {
             super.paintComponent(g);
         }
     }
-}
+    public static class RendererNominal extends DefaultTableCellRenderer {
+        public RendererNominal() {
+            setHorizontalAlignment(SwingConstants.RIGHT);
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable t, Object nilai,
+                boolean terpilih, boolean fokus, int baris, int kolom) {
+            super.getTableCellRendererComponent(t, nilai, terpilih, fokus, baris, kolom);
+            String teks = String.valueOf(nilai);
+            if (!terpilih) {
+                setForeground(teks.startsWith("+") ? MASUK : teks.startsWith("-") ? KELUAR : TEKS);
+            }
+            setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+            return this;
+        }
+    }
+    }

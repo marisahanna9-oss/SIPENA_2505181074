@@ -16,6 +16,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.BorderFactory;
@@ -25,13 +26,16 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
-import java.util.Set;
 
-// [ATRIBUSI AI] Kerangka JendelaUtama dibuat dengan bantuan Claude (Anthropic).
+// [ATRIBUSI AI] Kerangka JendelaUtama (menu samping, CardLayout untuk berpindah layar)
+// dibuat dengan bantuan Claude (Anthropic).
 public class JendelaUtama extends JFrame {
     private static final String[] DAFTAR_MENU = {
         "Dashboard", "Dompet", "Kategori", "Transaksi", "Anggaran", "Target Tabungan", "Laporan"
     };
+
+    private static final Set<String> SUDAH_ADA =
+            Set.of("Dashboard", "Dompet", "Kategori", "Transaksi");
 
     private final KontrolKeuangan kontrol;
     private final CardLayout susunanKartu = new CardLayout();
@@ -40,7 +44,7 @@ public class JendelaUtama extends JFrame {
     private final PanelDashboard dashboard;
     private final PanelDompet panelDompet;
     private final PanelKategori panelKategori;
-    private static final Set<String> SUDAH_ADA = Set.of("Dashboard", "Dompet", "Kategori");
+    private final PanelTransaksi panelTransaksi;
 
     public JendelaUtama(KontrolKeuangan kontrol) {
         super("SIPENA, Sistem Informasi Pencatatan Keuangan");
@@ -48,22 +52,25 @@ public class JendelaUtama extends JFrame {
         this.dashboard = new PanelDashboard(kontrol);
         this.panelDompet = new PanelDompet(kontrol);
         this.panelKategori = new PanelKategori(kontrol);
+        this.panelTransaksi = new PanelTransaksi(kontrol);
 
         isi.setBackground(Tema.LATAR);
         isi.add(dashboard, "Dashboard");
         isi.add(panelDompet, "Dompet");
         isi.add(panelKategori, "Kategori");
+        isi.add(panelTransaksi, "Transaksi");
         for (String nama : DAFTAR_MENU) {
             if (!SUDAH_ADA.contains(nama)) {
                 isi.add(panelSegera(nama), nama);
             }
         }
+
         setLayout(new BorderLayout());
         add(buatSidebar(), BorderLayout.WEST);
         add(isi, BorderLayout.CENTER);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1120, 700);
-        setMinimumSize(new Dimension(960, 600));
+        setSize(1180, 720);
+        setMinimumSize(new Dimension(1080, 620));
         setLocationRelativeTo(null);
         tampilkan("Dashboard");
     }
@@ -126,6 +133,9 @@ public class JendelaUtama extends JFrame {
                 break;
             case "Kategori":
                 panelKategori.muat();
+                break;
+            case "Transaksi":
+                panelTransaksi.muat();
                 break;
             default:
                 break;

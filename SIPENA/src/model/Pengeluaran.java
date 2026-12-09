@@ -21,4 +21,14 @@ public class Pengeluaran extends Transaksi {
     public String getJenis() {
         return "PENGELUARAN";
     }
+    
+    @Override
+    public void batalkan() throws KeuanganException {
+        getDompet().tambahSaldo(getNominal());
+    }
+
+    @Override
+    public boolean kategoriCocok(Kategori kategori) {
+        return kategori.getTipe().equals("KELUAR");
+    }
 }

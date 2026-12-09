@@ -5,11 +5,13 @@ import exception.NominalTidakValidException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+// [ATRIBUSI AI] Kerangka abstract class Transaksi dibuat dengan bantuan Claude (Anthropic).
+
 public abstract class Transaksi implements Ekspor {
     private int idTransaksi;
-    private Dompet dompet;
+    private final Dompet dompet;
     private Kategori kategori;
-    private BigDecimal nominal;
+    private final BigDecimal nominal;
     private LocalDate tanggal;
     private String keterangan;
 
@@ -24,18 +26,33 @@ public abstract class Transaksi implements Ekspor {
         this.kategori = kategori;
         this.nominal = nominal;
         this.tanggal = tanggal;
-        this.keterangan = keterangan;
+        this.keterangan = keterangan == null ? "" : keterangan;
     }
 
+    /** Mengubah saldo dompet sesuai jenis transaksi. */
     public abstract void terapkan() throws KeuanganException;
 
+    /** Membatalkan dampak transaksi pada saldo, kebalikan dari terapkan(). */
+    public abstract void batalkan() throws KeuanganException;
+
+    /** @return "PEMASUKAN", "PENGELUARAN", atau "TRANSFER" */
     public abstract String getJenis();
+
+    /** @return true bila kategori boleh dipakai untuk jenis transaksi ini; bawaan: semua boleh */
+    public boolean kategoriCocok(Kategori kategori) {
+        return true;
+    }
+
+    /** Dompet tujuan; bernilai null kecuali pada Transfer. */
+    public Dompet getDompetTujuan() {
+        return null;
+    }
 
     @Override
     public String toCsvRow() {
         return idTransaksi + "," + getJenis() + "," + tanggal + ","
                 + dompet.getNamaDompet() + "," + kategori.getNamaKategori() + ","
-                + nominal.toPlainString() + ",\"" + keterangan + "\"";
+                + nominal.toPlainString() + ",\"" + keterangan.replace("\"", "\"\"") + "\"";
     }
 
     public int getIdTransaksi() { return idTransaksi; }
@@ -44,7 +61,9 @@ public abstract class Transaksi implements Ekspor {
     public BigDecimal getNominal() { return nominal; }
     public LocalDate getTanggal() { return tanggal; }
     public String getKeterangan() { return keterangan; }
-    
+
     public void setIdTransaksi(int idTransaksi) { this.idTransaksi = idTransaksi; }
-    public Dompet getDompetTujuan() { return null; }
+    public void setKategori(Kategori kategori) { this.kategori = kategori; }
+    public void setTanggal(LocalDate tanggal) { this.tanggal = tanggal; }
+    public void setKeterangan(String keterangan) { this.keterangan = keterangan; }
 }

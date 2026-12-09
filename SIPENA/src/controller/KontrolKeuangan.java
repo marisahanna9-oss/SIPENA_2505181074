@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 import dao.TargetTabunganDAO;
 import model.TargetTabungan;
+import exception.DataTidakDitemukanException;
+import exception.SaldoTidakCukupException;
 
 // [ATRIBUSI AI] Kerangka KontrolKeuangan (validasi, pemeriksaan kepemilikan, dan
 // penyaringan dengan lambda) dibuat dengan bantuan Claude (Anthropic).
@@ -154,6 +156,41 @@ public class KontrolKeuangan {
                 .filter(t -> bulan == null || YearMonth.from(t.getTanggal()).equals(bulan))
                 .filter(t -> idKategori == null || t.getKategori().getIdKategori() == idKategori)
                 .collect(Collectors.toList());
+    }
+    
+        
+    public void hapusTransaksi(int id) throws KeuanganException {
+        Transaksi t = cariTransaksi(id);
+        try {
+            transaksiDao.hapus(t);
+        } catch (SaldoTidakCukupException e) {
+            throw new DataTidakValidException("Transaksi ini tidak dapat dihapus karena "
+                    + "uangnya sudah terpakai: saldo dompet akan menjadi minus.");
+        }
+    }
+
+    public void ubahTransaksi(int id, int idKategori, LocalDate tanggal, String keterangan)
+            throws KeuanganException {
+        Transaksi t = cariTransaksi(id);
+        periksaTanggal(tanggal);
+        Kategori kategori = kategoriDao.cari(idKategori);
+        if (!t.kategoriCocok(kategori)) {
+            throw new DataTidakValidException("Kategori \"" + kategori.getNamaKategori()
+                    + "\" tidak cocok untuk transaksi ini.");
+        }
+        t.setKategori(kategori);
+        t.setTanggal(tanggal);
+        t.setKeterangan(bersihkan(keterangan));
+        transaksiDao.perbarui(t);
+    }
+
+    private Transaksi cariTransaksi(int id) throws KeuanganException {
+        for (Transaksi t : transaksiDao.semua(pengguna.getIdPengguna())) {
+            if (t.getIdTransaksi() == id) {
+                return t;
+            }
+        }
+        throw new DataTidakDitemukanException("transaksi");
     }
 
     // ===== Laporan =====

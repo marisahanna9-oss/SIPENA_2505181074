@@ -26,9 +26,12 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 
-// [ATRIBUSI AI] Kerangka PanelCrud dibuat dengan bantuan Claude (Anthropic).
-
+// [ATRIBUSI AI] Kerangka PanelCrud (kelas dasar generic untuk layar bertabel dengan
+// pencarian dan tambah/ubah/hapus) dibuat dengan bantuan Claude (Anthropic).
+// Alasan memakai kelas dasar: Dompet, Kategori, Transaksi, dan layar lain memiliki
+// kerangka yang sama; yang berbeda hanya kolom dan isi formulirnya.
 public abstract class PanelCrud<T> extends JPanel {
+    /** Pekerjaan yang dijalankan di thread latar belakang. */
     interface Aksi {
         void jalankan() throws KeuanganException;
     }
@@ -37,6 +40,7 @@ public abstract class PanelCrud<T> extends JPanel {
     private final JTable tabel;
     private final JTextField isiCari = new JTextField();
     private final JLabel labelStatus = Tema.label(" ", Tema.FONT_KECIL, Tema.TEKS_PUDAR);
+    private final JPanel kiri = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     private List<T> semua = new ArrayList<>();
     private List<T> tampil = new ArrayList<>();
 
@@ -61,7 +65,7 @@ public abstract class PanelCrud<T> extends JPanel {
         teksJudul.add(Tema.label(keterangan, Tema.FONT, Tema.TEKS_PUDAR), BorderLayout.CENTER);
 
         Tema.gayaiField(isiCari);
-        isiCari.setPreferredSize(new Dimension(240, 38));
+        isiCari.setPreferredSize(new Dimension(170, 38));
         isiCari.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -96,7 +100,6 @@ public abstract class PanelCrud<T> extends JPanel {
             }
         });
 
-        JPanel kiri = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         kiri.setOpaque(false);
         kiri.add(Tema.label("Cari", Tema.FONT_TEBAL, Tema.TEKS));
         kiri.add(isiCari);
@@ -143,10 +146,28 @@ public abstract class PanelCrud<T> extends JPanel {
 
     protected abstract void aksiHapus(T item);
 
+    // ===== Kait yang boleh ditimpa layar turunan =====
+
+    /** Menambahkan komponen (misalnya pilihan filter) ke bilah alat sebelah kiri. */
+    protected void tambahFilter(JComponent komponen) {
+        kiri.add(komponen);
+    }
+
+    protected JTable getTabel() {
+        return tabel;
+    }
+
+    /** Dipanggil di Event Dispatch Thread sebelum data dimuat; tempat membaca pilihan filter. */
+    protected void sebelumMuat() { }
+
+    /** Dipanggil di Event Dispatch Thread setelah data dimuat. */
+    protected void sesudahMuat() { }
+
     // ===== Bagian yang dipakai bersama =====
 
     /** Memuat ulang data dari database lalu menampilkannya di tabel. */
     public void muat() {
+        sebelumMuat();
         labelStatus.setText("Memuat data...");
         new SwingWorker<List<T>, Void>() {
             @Override
@@ -160,6 +181,7 @@ public abstract class PanelCrud<T> extends JPanel {
                 try {
                     semua = get();
                     terapkanFilter();
+                    sesudahMuat();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
@@ -169,6 +191,7 @@ public abstract class PanelCrud<T> extends JPanel {
         }.execute();
     }
 
+    /** Menjalankan perubahan data di latar belakang, menampilkan galatnya, lalu memuat ulang. */
     protected void jalankan(Aksi aksi) {
         new SwingWorker<Void, Void>() {
             @Override
@@ -202,10 +225,7 @@ public abstract class PanelCrud<T> extends JPanel {
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION;
     }
 
-    /**
-     * Mengubah teks isian menjadi angka. Titik dianggap pemisah ribuan dan koma
-     * pemisah desimal, sehingga "1.500.000" dan "1500000" sama-sama dibaca 1500000.
-     */
+    
     protected static BigDecimal bacaNominal(String teks, String bidang) throws DataTidakValidException {
         String bersih = teks == null ? ""
                 : teks.trim().replace("Rp", "").replace(" ", "").replace(".", "").replace(",", ".");
@@ -236,7 +256,6 @@ public abstract class PanelCrud<T> extends JPanel {
                 "Konfirmasi", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 
-    /** Menyaring baris yang memuat kata pencarian pada salah satu kolomnya. */
     private void terapkanFilter() {
         String kata = isiCari.getText().trim().toLowerCase();
         tampil = semua.stream()

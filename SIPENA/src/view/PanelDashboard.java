@@ -111,8 +111,7 @@ public class PanelDashboard extends JPanel {
 
         JTable tabel = new JTable(modelTabel);
         Tema.gayaiTabel(tabel);
-        tabel.getColumnModel().getColumn(4).setCellRenderer(new RendererNominal());
-
+        tabel.getColumnModel().getColumn(4).setCellRenderer(new Tema.RendererNominal());
         JScrollPane gulir = new JScrollPane(tabel);
         gulir.setBorder(BorderFactory.createEmptyBorder());
         gulir.getViewport().setBackground(Color.WHITE);

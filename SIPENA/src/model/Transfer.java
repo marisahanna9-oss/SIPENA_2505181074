@@ -37,4 +37,10 @@ public class Transfer extends Transaksi {
     public Dompet getDompetTujuan() {
         return dompetTujuan;
     }
+    
+    @Override
+    public void batalkan() throws KeuanganException {
+        dompetTujuan.kurangiSaldo(getNominal());
+        getDompet().tambahSaldo(getNominal());
+    }
 }

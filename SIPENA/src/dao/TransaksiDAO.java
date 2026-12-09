@@ -21,7 +21,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// [ATRIBUSI AI] Kerangka TransaksiDAO dibuat dengan bantuan Claude (Anthropic).
 public class TransaksiDAO {
     private final KoneksiDB koneksi;
 
@@ -65,11 +64,52 @@ public class TransaksiDAO {
             }
             c.commit(); // semuanya berhasil, baru disahkan
         } catch (SQLException e) {
-            batalkan(c);
+            rollback(c);
             throw new KesalahanBasisDataException(
                     "Transaksi gagal disimpan, tidak ada data yang berubah di database.", e);
         } finally {
             tutup(c);
+        }
+    }
+
+    public void hapus(Transaksi t) throws KeuanganException {
+        t.batalkan(); // ubah saldo di memori; gagal di sini = database belum disentuh
+
+        Connection c = null;
+        try {
+            c = koneksi.getConnection();
+            c.setAutoCommit(false);
+            try (PreparedStatement ps = c.prepareStatement(
+                    "DELETE FROM transaksi WHERE id_transaksi = ?")) {
+                ps.setInt(1, t.getIdTransaksi());
+                ps.executeUpdate();
+            }
+            simpanSaldo(c, t.getDompet());
+            if (t.getDompetTujuan() != null) {
+                simpanSaldo(c, t.getDompetTujuan());
+            }
+            c.commit();
+        } catch (SQLException e) {
+            rollback(c);
+            throw new KesalahanBasisDataException(
+                    "Transaksi gagal dihapus, tidak ada data yang berubah di database.", e);
+        } finally {
+            tutup(c);
+        }
+    }
+
+    public void perbarui(Transaksi t) throws KesalahanBasisDataException {
+        String sql = "UPDATE transaksi SET id_kategori = ?, tanggal = ?, keterangan = ? "
+                + "WHERE id_transaksi = ?";
+        try (Connection c = koneksi.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, t.getKategori().getIdKategori());
+            ps.setDate(2, java.sql.Date.valueOf(t.getTanggal()));
+            ps.setString(3, t.getKeterangan());
+            ps.setInt(4, t.getIdTransaksi());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new KesalahanBasisDataException("Transaksi gagal diperbarui.", e);
         }
     }
 
@@ -101,6 +141,7 @@ public class TransaksiDAO {
         }
         return hasil;
     }
+
     private Transaksi bentuk(ResultSet rs, Map<Integer, Dompet> dompet,
                              Map<Integer, Kategori> kategori)
             throws SQLException, KeuanganException {
@@ -133,7 +174,7 @@ public class TransaksiDAO {
         }
     }
 
-    private void batalkan(Connection c) {
+    private void rollback(Connection c) {
         if (c != null) {
             try {
                 c.rollback();
