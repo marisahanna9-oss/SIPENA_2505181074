@@ -10,13 +10,11 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.GridBagLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.BorderFactory;
@@ -27,15 +25,10 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
-// [ATRIBUSI AI] Kerangka JendelaUtama (menu samping, CardLayout untuk berpindah layar)
-// dibuat dengan bantuan Claude (Anthropic).
 public class JendelaUtama extends JFrame {
     private static final String[] DAFTAR_MENU = {
         "Dashboard", "Dompet", "Kategori", "Transaksi", "Anggaran", "Target Tabungan", "Laporan"
     };
-
-    private static final Set<String> SUDAH_ADA =
-            Set.of("Dashboard", "Dompet", "Kategori", "Transaksi");
 
     private final KontrolKeuangan kontrol;
     private final CardLayout susunanKartu = new CardLayout();
@@ -45,6 +38,9 @@ public class JendelaUtama extends JFrame {
     private final PanelDompet panelDompet;
     private final PanelKategori panelKategori;
     private final PanelTransaksi panelTransaksi;
+    private final PanelAnggaran panelAnggaran;
+    private final PanelTarget panelTarget;
+    private final PanelLaporan panelLaporan;
 
     public JendelaUtama(KontrolKeuangan kontrol) {
         super("SIPENA, Sistem Informasi Pencatatan Keuangan");
@@ -53,17 +49,18 @@ public class JendelaUtama extends JFrame {
         this.panelDompet = new PanelDompet(kontrol);
         this.panelKategori = new PanelKategori(kontrol);
         this.panelTransaksi = new PanelTransaksi(kontrol);
+        this.panelAnggaran = new PanelAnggaran(kontrol);
+        this.panelTarget = new PanelTarget(kontrol);
+        this.panelLaporan = new PanelLaporan(kontrol);
 
         isi.setBackground(Tema.LATAR);
         isi.add(dashboard, "Dashboard");
         isi.add(panelDompet, "Dompet");
         isi.add(panelKategori, "Kategori");
         isi.add(panelTransaksi, "Transaksi");
-        for (String nama : DAFTAR_MENU) {
-            if (!SUDAH_ADA.contains(nama)) {
-                isi.add(panelSegera(nama), nama);
-            }
-        }
+        isi.add(panelAnggaran, "Anggaran");
+        isi.add(panelTarget, "Target Tabungan");
+        isi.add(panelLaporan, "Laporan");
 
         setLayout(new BorderLayout());
         add(buatSidebar(), BorderLayout.WEST);
@@ -137,16 +134,18 @@ public class JendelaUtama extends JFrame {
             case "Transaksi":
                 panelTransaksi.muat();
                 break;
+            case "Anggaran":
+                panelAnggaran.muat();
+                break;
+            case "Target Tabungan":
+                panelTarget.muat();
+                break;
+            case "Laporan":
+                panelLaporan.muat();
+                break;
             default:
                 break;
         }
-    }
-
-    private JPanel panelSegera(String nama) {
-        JPanel p = new JPanel(new GridBagLayout());
-        p.setBackground(Tema.LATAR);
-        p.add(Tema.label(nama + " (segera dibuat)", Tema.FONT_JUDUL, Tema.TEKS_PUDAR));
-        return p;
     }
 
     private void aksiKeluar() {

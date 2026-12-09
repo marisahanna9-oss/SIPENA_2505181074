@@ -24,6 +24,7 @@ import dao.TargetTabunganDAO;
 import model.TargetTabungan;
 import exception.DataTidakDitemukanException;
 import exception.SaldoTidakCukupException;
+import java.util.ArrayList;
 
 // [ATRIBUSI AI] Kerangka KontrolKeuangan (validasi, pemeriksaan kepemilikan, dan
 // penyaringan dengan lambda) dibuat dengan bantuan Claude (Anthropic).
@@ -205,6 +206,19 @@ public class KontrolKeuangan {
         return anggaranDao.semua(pengguna.getIdPengguna());
     }
 
+    public List<RingkasanAnggaran> ringkasanAnggaran() throws KeuanganException {
+        LaporanBulanan laporan = laporan();
+        List<RingkasanAnggaran> hasil = new ArrayList<>();
+        for (Anggaran a : anggaranDao.semua(pengguna.getIdPengguna())) {
+            BigDecimal terpakai = laporan
+                    .pengeluaranPerKategori(YearMonth.of(a.getTahun(), a.getBulan()))
+                    .getOrDefault(a.getKategori(), BigDecimal.ZERO);
+            BigDecimal sisa = a.hitungSisa(terpakai);
+            hasil.add(new RingkasanAnggaran(a, terpakai, sisa, nilaiStatus(a.getBatas(), sisa)));
+        }
+        return hasil;
+    }
+
     public Anggaran tambahAnggaran(int idKategori, int bulan, int tahun, BigDecimal batas)
             throws KeuanganException {
         if (bulan < 1 || bulan > 12) {
@@ -217,9 +231,31 @@ public class KontrolKeuangan {
             throw new DataTidakValidException("Batas anggaran harus lebih besar dari nol.");
         }
         Kategori kategori = ambilKategori(idKategori, "KELUAR");
+        for (Anggaran ada : anggaranDao.semua(pengguna.getIdPengguna())) {
+            if (ada.getKategori().getIdKategori() == idKategori
+                    && ada.getBulan() == bulan && ada.getTahun() == tahun) {
+                throw new DataTidakValidException("Anggaran untuk kategori ini pada bulan "
+                        + "tersebut sudah ada. Ubah batasnya saja.");
+            }
+        }
         Anggaran a = new Anggaran(0, kategori, bulan, tahun, batas);
         anggaranDao.simpan(a, pengguna.getIdPengguna());
         return a;
+    }
+
+    /** Hanya batas yang bisa diubah; kategori dan bulan tetap. */
+    public void ubahBatasAnggaran(int id, BigDecimal batas) throws KeuanganException {
+        if (batas == null || batas.signum() <= 0) {
+            throw new DataTidakValidException("Batas anggaran harus lebih besar dari nol.");
+        }
+        for (Anggaran a : anggaranDao.semua(pengguna.getIdPengguna())) {
+            if (a.getIdAnggaran() == id) {
+                a.setBatas(batas);
+                anggaranDao.perbarui(a, pengguna.getIdPengguna());
+                return;
+            }
+        }
+        throw new DataTidakDitemukanException("anggaran");
     }
 
     public void hapusAnggaran(int id) throws KeuanganException {
@@ -234,17 +270,19 @@ public class KontrolKeuangan {
     }
 
     public String statusAnggaran(Anggaran a) throws KeuanganException {
-        BigDecimal sisa = sisaAnggaran(a);
+        return nilaiStatus(a.getBatas(), sisaAnggaran(a));
+    }
+
+    private String nilaiStatus(BigDecimal batas, BigDecimal sisa) {
         if (sisa.signum() < 0) {
             return "MELEWATI BATAS";
         }
-        BigDecimal terpakai = a.getBatas().subtract(sisa);
-        if (terpakai.compareTo(a.getBatas().multiply(AMBANG_PERINGATAN)) >= 0) {
+        BigDecimal terpakai = batas.subtract(sisa);
+        if (terpakai.compareTo(batas.multiply(AMBANG_PERINGATAN)) >= 0) {
             return "MENDEKATI BATAS";
         }
         return "AMAN";
     }
-    
         // ===== Target tabungan =====
 
     public List<TargetTabungan> daftarTarget() throws KesalahanBasisDataException {
