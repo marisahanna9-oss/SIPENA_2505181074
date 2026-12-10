@@ -1,3 +1,12 @@
+// POLA: Template Method.
+// ALASAN: Layar Dompet, Kategori, Transaksi, Anggaran, dan Target Tabungan punya kerangka
+// yang sama: memuat data di latar belakang, mencari, dan tombol tambah, ubah, hapus. Urutan
+// langkah itu ditulis sekali di kelas dasar, sedangkan langkah yang berbeda (ambilData,
+// barisUntuk, formulir) diserahkan ke kelas turunan lewat method abstract. Dengan begitu
+// perbaikan di kerangka langsung berlaku di semua layar.
+// KEMUNGKINAN NYATA: (1) Menambah layar baru, misalnya Utang, cukup menulis satu kelas
+// turunan. (2) Mengganti cara memuat data, misalnya menambah penanda pemuatan atau
+// halaman, cukup diubah di PanelCrud.
 package dao;
 
 import exception.KesalahanBasisDataException;

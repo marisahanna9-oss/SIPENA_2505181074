@@ -30,8 +30,17 @@ import javax.swing.table.DefaultTableModel;
 // pencarian dan tambah/ubah/hapus) dibuat dengan bantuan Claude (Anthropic).
 // Alasan memakai kelas dasar: Dompet, Kategori, Transaksi, dan layar lain memiliki
 // kerangka yang sama; yang berbeda hanya kolom dan isi formulirnya.
+
+// POLA: Template Method.
+// ALASAN: Layar Dompet, Kategori, Transaksi, Anggaran, dan Target Tabungan punya kerangka
+// yang sama: memuat data di latar belakang, mencari, dan tombol tambah, ubah, hapus. Urutan
+// langkah itu ditulis sekali di kelas dasar, sedangkan langkah yang berbeda (ambilData,
+// barisUntuk, formulir) diserahkan ke kelas turunan lewat method abstract. Dengan begitu
+// perbaikan di kerangka langsung berlaku di semua layar.
+// KEMUNGKINAN NYATA: (1) Menambah layar baru, misalnya Utang, cukup menulis satu kelas
+// turunan. (2) Mengganti cara memuat data, misalnya menambah penanda pemuatan atau
+// halaman, cukup diubah di PanelCrud.
 public abstract class PanelCrud<T> extends JPanel {
-    /** Pekerjaan yang dijalankan di thread latar belakang. */
     interface Aksi {
         void jalankan() throws KeuanganException;
     }
@@ -132,12 +141,10 @@ public abstract class PanelCrud<T> extends JPanel {
 
     // ===== Bagian yang diisi oleh layar turunan =====
 
-    /** Dipanggil di thread latar belakang; tidak boleh menyentuh komponen Swing. */
     protected abstract List<T> ambilData() throws KeuanganException;
 
     protected abstract Object[] barisUntuk(T item);
 
-    /** Kalimat singkat untuk dialog konfirmasi hapus, misalnya "dompet BRI". */
     protected abstract String deskripsi(T item);
 
     protected abstract void aksiTambah();
@@ -148,7 +155,6 @@ public abstract class PanelCrud<T> extends JPanel {
 
     // ===== Kait yang boleh ditimpa layar turunan =====
 
-    /** Menambahkan komponen (misalnya pilihan filter) ke bilah alat sebelah kiri. */
     protected void tambahFilter(JComponent komponen) {
         kiri.add(komponen);
     }
@@ -157,15 +163,12 @@ public abstract class PanelCrud<T> extends JPanel {
         return tabel;
     }
 
-    /** Dipanggil di Event Dispatch Thread sebelum data dimuat; tempat membaca pilihan filter. */
     protected void sebelumMuat() { }
 
-    /** Dipanggil di Event Dispatch Thread setelah data dimuat. */
     protected void sesudahMuat() { }
 
     // ===== Bagian yang dipakai bersama =====
 
-    /** Memuat ulang data dari database lalu menampilkannya di tabel. */
     public void muat() {
         sebelumMuat();
         labelStatus.setText("Memuat data...");
@@ -191,7 +194,6 @@ public abstract class PanelCrud<T> extends JPanel {
         }.execute();
     }
 
-    /** Menjalankan perubahan data di latar belakang, menampilkan galatnya, lalu memuat ulang. */
     protected void jalankan(Aksi aksi) {
         new SwingWorker<Void, Void>() {
             @Override
@@ -214,7 +216,6 @@ public abstract class PanelCrud<T> extends JPanel {
         }.execute();
     }
 
-    /** Menampilkan formulir sederhana; mengembalikan true bila pengguna menekan OK. */
     protected boolean tampilkanForm(String judul, String[] label, JComponent[] isi) {
         JPanel panel = new JPanel(new GridLayout(0, 1, 4, 4));
         for (int i = 0; i < label.length; i++) {
