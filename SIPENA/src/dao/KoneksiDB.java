@@ -1,12 +1,12 @@
-// POLA: Template Method.
-// ALASAN: Layar Dompet, Kategori, Transaksi, Anggaran, dan Target Tabungan punya kerangka
-// yang sama: memuat data di latar belakang, mencari, dan tombol tambah, ubah, hapus. Urutan
-// langkah itu ditulis sekali di kelas dasar, sedangkan langkah yang berbeda (ambilData,
-// barisUntuk, formulir) diserahkan ke kelas turunan lewat method abstract. Dengan begitu
-// perbaikan di kerangka langsung berlaku di semua layar.
-// KEMUNGKINAN NYATA: (1) Menambah layar baru, misalnya Utang, cukup menulis satu kelas
-// turunan. (2) Mengganti cara memuat data, misalnya menambah penanda pemuatan atau
-// halaman, cukup diubah di PanelCrud.
+// POLA: Singleton.
+// ALASAN: Alamat, pengguna, dan kata sandi MySQL dibaca dari db.properties satu kali, lalu
+// dipakai semua DAO lewat satu objek yang sama. Dengan begitu tidak ada DAO yang membaca
+// pengaturan sendiri atau memakai pengaturan yang berbeda. Konstruktor dibuat private agar
+// tidak ada objek kedua yang tercipta tanpa disengaja.
+// KEMUNGKINAN NYATA: (1) Aplikasi dipindah ke komputer lain, misalnya komputer dosen saat
+// demo, sehingga alamat atau kata sandi database berubah: cukup ubah db.properties.
+// (2) Nanti ingin memakai kumpulan koneksi (connection pool) agar tidak membuka koneksi
+// baru di tiap query: cukup diganti di kelas ini, DAO tidak perlu diubah.
 package dao;
 
 import exception.KesalahanBasisDataException;

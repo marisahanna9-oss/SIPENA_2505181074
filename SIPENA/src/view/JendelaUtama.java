@@ -9,7 +9,9 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -18,6 +20,7 @@ import java.util.Map;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.BorderFactory;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -45,6 +48,7 @@ public class JendelaUtama extends JFrame {
     public JendelaUtama(KontrolKeuangan kontrol) {
         super("SIPENA, Sistem Informasi Pencatatan Keuangan");
         this.kontrol = kontrol;
+        setIconImage(Gaya.ikon());
         this.dashboard = new PanelDashboard(kontrol);
         this.panelDompet = new PanelDompet(kontrol);
         this.panelKategori = new PanelKategori(kontrol);
@@ -73,49 +77,98 @@ public class JendelaUtama extends JFrame {
     }
 
     private JPanel buatSidebar() {
-        JPanel sisi = new JPanel();
-        sisi.setLayout(new BoxLayout(sisi, BoxLayout.Y_AXIS));
-        sisi.setBackground(Tema.SIDEBAR);
-        sisi.setPreferredSize(new Dimension(240, 0));
-        sisi.setBorder(BorderFactory.createEmptyBorder(24, 14, 20, 14));
-
-        JLabel merek = Tema.label("SIPENA", Tema.FONT.deriveFont(Font.BOLD, 26f), Color.WHITE);
-        merek.setAlignmentX(Component.LEFT_ALIGNMENT);
-        merek.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
-        JLabel slogan = Tema.label("Catatan keuangan pribadi", Tema.FONT_KECIL, new Color(0xA7D8D0));
-        slogan.setAlignmentX(Component.LEFT_ALIGNMENT);
-        slogan.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
-        sisi.add(merek);
-        sisi.add(slogan);
-        sisi.add(Box.createVerticalStrut(28));
-
-        for (String nama : DAFTAR_MENU) {
-            ItemMenu item = new ItemMenu(nama);
-            item.addActionListener(e -> tampilkan(nama));
-            menu.put(nama, item);
-            sisi.add(item);
-            sisi.add(Box.createVerticalStrut(4));
+    JPanel sisi = new JPanel() {
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(Tema.SIDEBAR);
+            g2.fillRect(0, 0, getWidth(), getHeight());
+            // butter pucat dan transparan di kanan atas, lime di kiri bawah (serasi dengan login)
+            g2.setColor(new Color(0xF3, 0xE6, 0xA8, 55));
+            g2.fillOval(getWidth() - 90, -45, 130, 130);
+            g2.setColor(new Color(0xC6, 0xF3, 0x5B, 230));
+            g2.fillOval(-45, getHeight() - 75, 110, 110);
+            g2.dispose();
         }
-        sisi.add(Box.createVerticalGlue());
+    };
+    sisi.setLayout(new BoxLayout(sisi, BoxLayout.Y_AXIS));
+    sisi.setPreferredSize(new Dimension(250, 0));
+    sisi.setBorder(BorderFactory.createEmptyBorder(24, 14, 16, 14));
 
-        JLabel labelNama = Tema.label(kontrol.getPengguna().getNamaLengkap(), Tema.FONT_TEBAL, Color.WHITE);
-        labelNama.setAlignmentX(Component.LEFT_ALIGNMENT);
-        labelNama.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
-        JLabel labelUser = Tema.label("@" + kontrol.getPengguna().getUsername(),
-                Tema.FONT_KECIL, new Color(0xA7D8D0));
-        labelUser.setAlignmentX(Component.LEFT_ALIGNMENT);
-        labelUser.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
+    // nama aplikasi dan kepanjangannya
+    JPanel merek = new JPanel();
+    merek.setOpaque(false);
+    merek.setLayout(new BoxLayout(merek, BoxLayout.Y_AXIS));
+    merek.setAlignmentX(Component.LEFT_ALIGNMENT);
+    merek.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
 
-        Tema.Tombol keluar = new Tema.Tombol("Keluar", new Color(0x3B5F5A));
-        keluar.setAlignmentX(Component.LEFT_ALIGNMENT);
-        keluar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+    JLabel namaAplikasi = Tema.label("SIPENA", Tema.FONT.deriveFont(Font.BOLD, 26f), Color.WHITE);
+    namaAplikasi.setAlignmentX(Component.LEFT_ALIGNMENT);
+    JLabel kepanjangan = Tema.label(
+            "<html>Sistem Informasi<br>Pencatatan Keuangan</html>",
+            Tema.FONT_KECIL, new Color(0xA7D8D0));
+    kepanjangan.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+    merek.add(namaAplikasi);
+    merek.add(Box.createVerticalStrut(2));
+    merek.add(kepanjangan);
+    sisi.add(merek);
+    sisi.add(Box.createVerticalStrut(28));
+
+    for (String nama : DAFTAR_MENU) {
+        ItemMenu item = new ItemMenu(nama);
+        item.addActionListener(e -> tampilkan(nama));
+        menu.put(nama, item);
+        sisi.add(item);
+        sisi.add(Box.createVerticalStrut(4));
+    }
+    sisi.add(Box.createVerticalGlue());
+    sisi.add(buatKartuPengguna());
+    return sisi;
+}
+    /** Kartu pengguna di dasar sidebar: avatar inisial, nama, username, dan tombol Keluar. */
+    private JPanel buatKartuPengguna() {
+        String nama = kontrol.getPengguna().getNamaLengkap();
+        String inisial = (nama == null || nama.trim().isEmpty())
+                ? "?" : nama.trim().substring(0, 1).toUpperCase();
+
+        JPanel teks = new JPanel();
+        teks.setOpaque(false);
+        teks.setLayout(new BoxLayout(teks, BoxLayout.Y_AXIS));
+        teks.add(Tema.label(nama, Tema.FONT_TEBAL, Color.WHITE));
+        teks.add(Tema.label("@" + kontrol.getPengguna().getUsername(),
+                Tema.FONT_KECIL, new Color(0xA7D8D0)));
+
+        JButton keluar = new JButton("Keluar");
+        keluar.setFont(Tema.FONT_KECIL.deriveFont(Font.BOLD));
+        keluar.setForeground(Tema.LIME);
+        keluar.setContentAreaFilled(false);
+        keluar.setBorderPainted(false);
+        keluar.setFocusPainted(false);
+        keluar.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         keluar.addActionListener(e -> aksiKeluar());
 
-        sisi.add(labelNama);
-        sisi.add(labelUser);
-        sisi.add(Box.createVerticalStrut(12));
-        sisi.add(keluar);
-        return sisi;
+        JPanel kartu = new JPanel(new BorderLayout(10, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Tema.SIDEBAR_KARTU);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
+                g2.dispose();
+            }
+        };
+        kartu.setOpaque(false);
+        kartu.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 6));
+        kartu.setAlignmentX(Component.LEFT_ALIGNMENT);
+        kartu.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
+        kartu.add(new JLabel(new Avatar(inisial)), BorderLayout.WEST);
+        kartu.add(teks, BorderLayout.CENTER);
+        kartu.add(keluar, BorderLayout.EAST);
+        return kartu;
     }
 
     private void tampilkan(String nama) {
@@ -149,11 +202,6 @@ public class JendelaUtama extends JFrame {
     }
 
     private void aksiKeluar() {
-        int jawab = JOptionPane.showConfirmDialog(this, "Keluar dari akun ini?", "Keluar",
-                JOptionPane.YES_NO_OPTION);
-        if (jawab != JOptionPane.YES_OPTION) {
-            return;
-        }
         try {
             new JendelaLogin(new KontrolAutentikasi()).setVisible(true);
             dispose();
@@ -163,8 +211,46 @@ public class JendelaUtama extends JFrame {
         }
     }
 
+    /** Avatar bulat lime berisi huruf pertama nama pengguna. */
+    private static class Avatar implements Icon {
+        private static final int UKURAN = 34;
+        private final String inisial;
+
+        Avatar(String inisial) {
+            this.inisial = inisial;
+        }
+
+        @Override
+        public int getIconWidth() {
+            return UKURAN;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return UKURAN;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                    RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.translate(x, y);
+            g2.setColor(Tema.LIME);
+            g2.fillOval(0, 0, UKURAN, UKURAN);
+            g2.setColor(Tema.SIDEBAR);
+            g2.setFont(Tema.FONT.deriveFont(Font.BOLD, 16f));
+            FontMetrics fm = g2.getFontMetrics();
+            g2.drawString(inisial, (UKURAN - fm.stringWidth(inisial)) / 2,
+                    (UKURAN - fm.getHeight()) / 2 + fm.getAscent());
+            g2.dispose();
+        }
+    }
+
+    /** Item menu: titik lime di depan, dan pil teal penuh saat aktif. */
     private static class ItemMenu extends JButton {
-        private static final Color WARNA_TEKS = new Color(0xCFE5E1);
+        private static final Color WARNA_TEKS = new Color(0xDDEFEA);
         private boolean aktif;
 
         ItemMenu(String teks) {
@@ -185,7 +271,7 @@ public class JendelaUtama extends JFrame {
 
         void setAktif(boolean aktif) {
             this.aktif = aktif;
-            setForeground(aktif ? Color.WHITE : WARNA_TEKS);
+            setForeground(aktif ? Tema.SIDEBAR : WARNA_TEKS);
             repaint();
         }
 
@@ -193,14 +279,13 @@ public class JendelaUtama extends JFrame {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int tinggi = getHeight();
             if (aktif) {
-                g2.setColor(Tema.SIDEBAR_AKTIF);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                g2.setColor(Tema.AKSEN);
-                g2.fillRoundRect(0, 8, 4, getHeight() - 16, 4, 4);
+                g2.setColor(Tema.PIL_AKTIF);
+                g2.fillRoundRect(0, 0, getWidth(), tinggi, tinggi, tinggi);
             } else if (getModel().isRollover()) {
-                g2.setColor(new Color(0x173B37));
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.setColor(new Color(255, 255, 255, 20));
+                g2.fillRoundRect(0, 0, getWidth(), tinggi, tinggi, tinggi);
             }
             g2.dispose();
             super.paintComponent(g);

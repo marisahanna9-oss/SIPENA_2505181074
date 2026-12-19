@@ -19,7 +19,6 @@ import java.util.stream.Collectors;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.SpinnerDateModel;
@@ -152,10 +151,7 @@ public class PanelTransaksi extends PanelCrud<Transaksi> {
 
     @Override
     protected void aksiTambah() {
-        Object[] pilihan = {"Pemasukan", "Pengeluaran", "Transfer", "Batal"};
-        int jawab = JOptionPane.showOptionDialog(this, "Pilih jenis transaksi", "Transaksi Baru",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, pilihan, pilihan[1]);
-        switch (jawab) {
+        switch (ModernUI.pilihJenisTransaksi(this)) {
             case 0:
                 formUang(true);
                 break;

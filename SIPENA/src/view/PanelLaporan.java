@@ -9,6 +9,7 @@ import util.EksporCsv;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.io.File;
@@ -64,6 +65,7 @@ public class PanelLaporan extends JPanel {
     private final JLabel nilaiKeluar = Tema.label("-", Tema.FONT_ANGKA, Tema.KELUAR);
     private final JLabel nilaiSelisih = Tema.label("-", Tema.FONT_ANGKA, Tema.TEKS);
     private final JLabel labelStatus = Tema.label(" ", Tema.FONT_KECIL, Tema.TEKS_PUDAR);
+    private final GrafikBatang grafik = new GrafikBatang();
     private final DefaultTableModel modelTabel = new DefaultTableModel(
             new Object[]{"Kategori", "Total pengeluaran", "Porsi"}, 0) {
         @Override
@@ -98,8 +100,7 @@ public class PanelLaporan extends JPanel {
         JPanel kanan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         kanan.setOpaque(false);
         kanan.add(Tema.label("Bulan", Tema.FONT_TEBAL, Tema.TEKS));
-        kanan.add(pilihBulan);
-        kanan.add(tombolEkspor);
+        kanan.add(ModernUI.bungkus(pilihBulan));        kanan.add(tombolEkspor);
 
         JPanel barisJudul = new JPanel(new BorderLayout());
         barisJudul.setOpaque(false);
@@ -117,8 +118,14 @@ public class PanelLaporan extends JPanel {
         atas.add(barisJudul, BorderLayout.NORTH);
         atas.add(kartu, BorderLayout.CENTER);
 
+        // grafik di atas, tabel rincian di bawahnya
+        JPanel tengah = new JPanel(new BorderLayout(0, 16));
+        tengah.setOpaque(false);
+        tengah.add(buatKartuGrafik(), BorderLayout.NORTH);
+        tengah.add(buatKartuTabel(), BorderLayout.CENTER);
+
         add(atas, BorderLayout.NORTH);
-        add(buatKartuTabel(), BorderLayout.CENTER);
+        add(tengah, BorderLayout.CENTER);
         add(labelStatus, BorderLayout.SOUTH);
     }
 
@@ -131,6 +138,16 @@ public class PanelLaporan extends JPanel {
         kartu.add(labelJudul);
         kartu.add(Box.createVerticalStrut(8));
         kartu.add(nilai);
+        return kartu;
+    }
+
+    private JPanel buatKartuGrafik() {
+        Tema.Kartu kartu = new Tema.Kartu();
+        kartu.setLayout(new BorderLayout(0, 8));
+        kartu.setPreferredSize(new Dimension(0, 210));
+        kartu.add(Tema.label("Lima pengeluaran terbesar", Tema.FONT_TEBAL, Tema.TEKS),
+                BorderLayout.NORTH);
+        kartu.add(grafik, BorderLayout.CENTER);
         return kartu;
     }
 
@@ -197,6 +214,8 @@ public class PanelLaporan extends JPanel {
         nilaiSelisih.setForeground(selisih.signum() < 0 ? Tema.KELUAR : Tema.MASUK);
 
         modelTabel.setRowCount(0);
+        List<String> namaGrafik = new ArrayList<>();
+        List<BigDecimal> nilaiGrafik = new ArrayList<>();
         for (Map.Entry<Kategori, BigDecimal> e : h.perKategori()) {
             String porsi = "-";
             if (h.pengeluaran().signum() > 0) {
@@ -205,7 +224,12 @@ public class PanelLaporan extends JPanel {
             }
             modelTabel.addRow(new Object[]{e.getKey().getNamaKategori(),
                 Tema.rupiah(e.getValue()), porsi});
+            if (namaGrafik.size() < 5) {
+                namaGrafik.add(e.getKey().getNamaKategori());
+                nilaiGrafik.add(e.getValue());
+            }
         }
+        grafik.setData(namaGrafik, nilaiGrafik);
         labelStatus.setText(h.transaksi().size() + " transaksi pada " + h.bulan().format(FORMAT_BULAN));
     }
 

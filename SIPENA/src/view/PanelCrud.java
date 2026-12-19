@@ -4,9 +4,16 @@ import exception.DataTidakValidException;
 import exception.KeuanganException;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +28,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.Scrollable;
 import javax.swing.SwingWorker;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -40,16 +48,33 @@ import javax.swing.table.DefaultTableModel;
 // KEMUNGKINAN NYATA: (1) Menambah layar baru, misalnya Utang, cukup menulis satu kelas
 // turunan. (2) Mengganti cara memuat data, misalnya menambah penanda pemuatan atau
 // halaman, cukup diubah di PanelCrud.
+// TAMBAHAN: layar turunan boleh memilih tampilan kartu (bukan tabel) dengan menimpa
+// modeKartu() dan isiKartu(). Pencarian, tombol, dan pemuatan data tetap memakai kerangka ini.
 public abstract class PanelCrud<T> extends JPanel {
     interface Aksi {
         void jalankan() throws KeuanganException;
     }
 
+    /** Satu kartu usulan bergaris putus-putus: teks di dalam kartu dan aksi saat diklik. */
+    protected static final class Usulan {
+        final String teks;
+        final Runnable aksi;
+
+        Usulan(String teks, Runnable aksi) {
+            this.teks = teks;
+            this.aksi = aksi;
+        }
+    }
+
     private final DefaultTableModel model;
     private final JTable tabel;
-    private final JTextField isiCari = new JTextField();
+    private final JTextField isiCari = new ModernUI.KotakCari("Cari data...");
     private final JLabel labelStatus = Tema.label(" ", Tema.FONT_KECIL, Tema.TEKS_PUDAR);
     private final JPanel kiri = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    private final JPanel wadahKartu = new JPanel();
+    private final List<KartuPilih> daftarKartu = new ArrayList<>();
+    private final JPanel atas = new JPanel(new BorderLayout(0, 14));
+    private int indeksPilih = -1;
     private List<T> semua = new ArrayList<>();
     private List<T> tampil = new ArrayList<>();
 
@@ -73,8 +98,7 @@ public abstract class PanelCrud<T> extends JPanel {
         teksJudul.add(Tema.label(judul, Tema.FONT_JUDUL, Tema.TEKS), BorderLayout.NORTH);
         teksJudul.add(Tema.label(keterangan, Tema.FONT, Tema.TEKS_PUDAR), BorderLayout.CENTER);
 
-        Tema.gayaiField(isiCari);
-        isiCari.setPreferredSize(new Dimension(170, 38));
+        isiCari.setPreferredSize(new Dimension(220, 40));
         isiCari.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -110,7 +134,6 @@ public abstract class PanelCrud<T> extends JPanel {
         });
 
         kiri.setOpaque(false);
-        kiri.add(Tema.label("Cari", Tema.FONT_TEBAL, Tema.TEKS));
         kiri.add(isiCari);
         JPanel kanan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         kanan.setOpaque(false);
@@ -122,20 +145,33 @@ public abstract class PanelCrud<T> extends JPanel {
         alat.add(kiri, BorderLayout.WEST);
         alat.add(kanan, BorderLayout.EAST);
 
-        JPanel atas = new JPanel(new BorderLayout(0, 14));
         atas.setOpaque(false);
         atas.add(teksJudul, BorderLayout.NORTH);
-        atas.add(alat, BorderLayout.CENTER);
+        atas.add(alat, BorderLayout.SOUTH);
 
-        Tema.Kartu kartu = new Tema.Kartu();
-        kartu.setLayout(new BorderLayout());
-        JScrollPane gulir = new JScrollPane(tabel);
-        gulir.setBorder(BorderFactory.createEmptyBorder());
-        gulir.getViewport().setBackground(Color.WHITE);
-        kartu.add(gulir, BorderLayout.CENTER);
+        JComponent isiUtama;
+        if (modeKartu()) {
+            wadahKartu.setLayout(new GridLayout(0, Math.max(1, kolomKartu()), 14, 14));
+            wadahKartu.setOpaque(false);
+            WadahGulir pembungkus = new WadahGulir();
+            pembungkus.add(wadahKartu, BorderLayout.NORTH);
+            JScrollPane gulirKartu = new JScrollPane(pembungkus);
+            gulirKartu.setBorder(BorderFactory.createEmptyBorder());
+            gulirKartu.setOpaque(false);
+            gulirKartu.getViewport().setOpaque(false);
+            isiUtama = gulirKartu;
+        } else {
+            Tema.Kartu kartu = new Tema.Kartu();
+            kartu.setLayout(new BorderLayout());
+            JScrollPane gulir = new JScrollPane(tabel);
+            gulir.setBorder(BorderFactory.createEmptyBorder());
+            gulir.getViewport().setBackground(Color.WHITE);
+            kartu.add(gulir, BorderLayout.CENTER);
+            isiUtama = kartu;
+        }
 
         add(atas, BorderLayout.NORTH);
-        add(kartu, BorderLayout.CENTER);
+        add(isiUtama, BorderLayout.CENTER);
         add(labelStatus, BorderLayout.SOUTH);
     }
 
@@ -156,7 +192,26 @@ public abstract class PanelCrud<T> extends JPanel {
     // ===== Kait yang boleh ditimpa layar turunan =====
 
     protected void tambahFilter(JComponent komponen) {
-        kiri.add(komponen);
+        kiri.add(ModernUI.bungkus(komponen));
+    }
+
+    /** Menaruh baris ringkasan di antara judul dan kotak cari. */
+    protected void pasangRingkasan(JComponent ringkasan) {
+        atas.add(ringkasan, BorderLayout.CENTER);
+    }
+
+    /** Timpa agar ada kartu "tambah" bergaris putus-putus setelah kartu terakhir. */
+    protected String teksKartuTambah() {
+        return null;
+    }
+
+    /**
+     * Timpa untuk menambah beberapa kartu usulan bergaris putus-putus, misalnya satu kartu
+     * per kategori yang belum punya anggaran. Muncul sebelum kartu "tambah" biasa dan
+     * disembunyikan saat kotak cari terisi.
+     */
+    protected List<Usulan> daftarUsulan() {
+        return new ArrayList<>();
     }
 
     protected JTable getTabel() {
@@ -166,6 +221,21 @@ public abstract class PanelCrud<T> extends JPanel {
     protected void sebelumMuat() { }
 
     protected void sesudahMuat() { }
+
+    /** Timpa dan kembalikan true agar data tampil sebagai kartu, bukan tabel. */
+    protected boolean modeKartu() {
+        return false;
+    }
+
+    /** Jumlah kartu per baris pada mode kartu. */
+    protected int kolomKartu() {
+        return 3;
+    }
+
+    /** Isi satu kartu. Hanya dipanggil jika modeKartu() bernilai true. */
+    protected JComponent isiKartu(T item) {
+        return null;
+    }
 
     // ===== Bagian yang dipakai bersama =====
 
@@ -217,16 +287,9 @@ public abstract class PanelCrud<T> extends JPanel {
     }
 
     protected boolean tampilkanForm(String judul, String[] label, JComponent[] isi) {
-        JPanel panel = new JPanel(new GridLayout(0, 1, 4, 4));
-        for (int i = 0; i < label.length; i++) {
-            panel.add(Tema.label(label[i], Tema.FONT_TEBAL, Tema.TEKS));
-            panel.add(isi[i]);
-        }
-        return JOptionPane.showConfirmDialog(this, panel, judul,
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION;
+        return ModernUI.tampilkanForm(this, judul, label, isi);
     }
 
-    
     protected static BigDecimal bacaNominal(String teks, String bidang) throws DataTidakValidException {
         String bersih = teks == null ? ""
                 : teks.trim().replace("Rp", "").replace(" ", "").replace(".", "").replace(",", ".");
@@ -243,9 +306,10 @@ public abstract class PanelCrud<T> extends JPanel {
     }
 
     private T terpilih() {
-        int baris = tabel.getSelectedRow();
+        int baris = modeKartu() ? indeksPilih : tabel.getSelectedRow();
         if (baris < 0 || baris >= tampil.size()) {
-            JOptionPane.showMessageDialog(this, "Pilih satu baris terlebih dahulu.",
+            JOptionPane.showMessageDialog(this, "Pilih satu "
+                    + (modeKartu() ? "kartu" : "baris") + " terlebih dahulu.",
                     "Belum ada pilihan", JOptionPane.INFORMATION_MESSAGE);
             return null;
         }
@@ -266,7 +330,45 @@ public abstract class PanelCrud<T> extends JPanel {
         for (T item : tampil) {
             model.addRow(barisUntuk(item));
         }
+        if (modeKartu()) {
+            bangunKartu();
+        }
         labelStatus.setText(tampil.size() + " dari " + semua.size() + " data");
+    }
+
+    private void bangunKartu() {
+        indeksPilih = -1;
+        daftarKartu.clear();
+        wadahKartu.removeAll();
+        for (int i = 0; i < tampil.size(); i++) {
+            final int indeks = i;
+            KartuPilih kartu = new KartuPilih(isiKartu(tampil.get(i)));
+            kartu.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    pilihKartu(indeks);
+                }
+            });
+            daftarKartu.add(kartu);
+            wadahKartu.add(kartu);
+        }
+        if (isiCari.getText().trim().isEmpty()) {
+            for (Usulan usulan : daftarUsulan()) {
+                wadahKartu.add(new KartuTambah(usulan.teks, usulan.aksi));
+            }
+            if (teksKartuTambah() != null) {
+                wadahKartu.add(new KartuTambah(teksKartuTambah(), () -> aksiTambah()));
+            }
+        }
+        wadahKartu.revalidate();
+        wadahKartu.repaint();
+    }
+
+    private void pilihKartu(int indeks) {
+        indeksPilih = indeks;
+        for (int i = 0; i < daftarKartu.size(); i++) {
+            daftarKartu.get(i).setDipilih(i == indeks);
+        }
     }
 
     private String teksBaris(T item) {
@@ -283,5 +385,100 @@ public abstract class PanelCrud<T> extends JPanel {
             return sebab.getMessage();
         }
         return "Terjadi kesalahan yang tidak terduga. Silakan coba lagi.";
+    }
+
+    /** Kartu bergaris putus-putus turquoise. Teks boleh berupa HTML untuk beberapa baris. */
+    private static class KartuTambah extends javax.swing.JButton {
+        KartuTambah(String teks, Runnable aksi) {
+            super(teks);
+            setFont(Tema.FONT_TEBAL);
+            setForeground(Tema.AKSEN_GELAP);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setPreferredSize(new Dimension(200, 170));
+            addActionListener(e -> aksi.run());
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            if (getModel().isRollover() || isFocusOwner()) {
+                g2.setColor(new Color(0xE6F4F1));
+                g2.fillRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 16, 16);
+            }
+            g2.setColor(Tema.AKSEN);
+            g2.setStroke(new java.awt.BasicStroke(1.6f, java.awt.BasicStroke.CAP_BUTT,
+                    java.awt.BasicStroke.JOIN_ROUND, 10f, new float[]{6f, 6f}, 0f));
+            g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 16, 16);
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    /** Pembungkus kartu: border biasa saat tidak dipilih, border aksen saat dipilih. */
+    private static class KartuPilih extends JPanel {
+        private boolean dipilih;
+
+        KartuPilih(JComponent isi) {
+            super(new BorderLayout());
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            add(isi, BorderLayout.CENTER);
+        }
+
+        void setDipilih(boolean dipilih) {
+            this.dipilih = dipilih;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int tebal = dipilih ? 2 : 1;
+            g2.setColor(dipilih ? Tema.AKSEN : Tema.GARIS);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
+            g2.setColor(Tema.KARTU);
+            g2.fillRoundRect(tebal, tebal, getWidth() - 2 * tebal, getHeight() - 2 * tebal, 16, 16);
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    /** Panel yang lebarnya mengikuti jendela, supaya kartu tidak memicu scroll mendatar. */
+    private static class WadahGulir extends JPanel implements Scrollable {
+        WadahGulir() {
+            super(new BorderLayout());
+            setOpaque(false);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle area, int arah, int jurusan) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle area, int arah, int jurusan) {
+            return 64;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 }
